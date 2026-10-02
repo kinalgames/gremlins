@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -303,13 +302,14 @@ func inPackage(pkg, p string) bool {
 }
 
 // settleFile reports whether data reads as a settle file: one JSON object that decodes as an
-// engine.Deferred with no member a Deferred does not have, and holds settleFileMembers. It keeps
-// a file of the user's from removal; it does not prove that gremlins wrote data.
+// engine.Deferred with no member a Deferred does not have, and holds settleFileMembers. The
+// decoder reads only the first value; json.Unmarshal refuses anything after it. It keeps a file of
+// the user's from removal; it does not prove that gremlins wrote data.
 func settleFile(data []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	var members map[string]json.RawMessage
-	if dec.Decode(new(engine.Deferred)) != nil || !errors.Is(dec.Decode(new(json.RawMessage)), io.EOF) || json.Unmarshal(data, &members) != nil {
+	if dec.Decode(new(engine.Deferred)) != nil || json.Unmarshal(data, &members) != nil {
 		return false
 	}
 
